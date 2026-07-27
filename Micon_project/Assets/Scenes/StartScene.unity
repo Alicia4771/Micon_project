@@ -686281,7 +686281,9 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: 42fe6c0588a6e4660b707fcecdb1bb87, type: 3}
   m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::SensorReceiver
+  portName: /dev/cu.usbserial-AQ01LGU4
   baudRate: 115200
+  missingValueFillMode: 0
 --- !u!4 &1832806933
 Transform:
   m_ObjectHideFlags: 0

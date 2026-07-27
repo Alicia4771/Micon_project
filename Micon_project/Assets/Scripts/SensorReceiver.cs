@@ -36,9 +36,9 @@ public class SensorReceiver : MonoBehaviour
 
     [Header("Serial Settings")]
 
-    [SerializeField]
-    private string portName =
-        "/dev/cu.usbserial-AQ01LGU4";
+    // [SerializeField]
+    private string portName = "/dev/cu.usbserial-AQ01LGU4";
+    // private string portName = "/dev/cu.usbserial-110";
 
     [SerializeField]
     private int baudRate = 115200;
