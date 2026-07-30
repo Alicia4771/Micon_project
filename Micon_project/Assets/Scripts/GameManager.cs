@@ -4,6 +4,10 @@ using TMPro;
 
 public class GameManager : MonoBehaviour
 {
+    //==================================================
+    // Communication
+    //==================================================
+
     [Header("Communication")]
 
     [SerializeField]
@@ -11,6 +15,29 @@ public class GameManager : MonoBehaviour
 
     [SerializeField]
     private radar radar;
+
+
+    //==================================================
+    // Radar function
+    //==================================================
+
+    [Header("Radar Function")]
+
+    [SerializeField,
+     Tooltip(
+         "オン：UnityからArduinoへレーダーデータを送信する\n" +
+         "オフ：UnityからArduinoへは送信せず、" +
+         "ArduinoからUnityへの受信だけを行う"
+     )]
+    private bool radar_enabled = true;
+
+    /*
+     * 前フレームのレーダー機能の状態。
+     *
+     * 再生中にInspectorから切り替えたことを
+     * 検出するために使用する。
+     */
+    private bool previous_radar_enabled;
 
 
     //==================================================
@@ -112,6 +139,13 @@ public class GameManager : MonoBehaviour
         radar_send_time_count = 0f;
 
         /*
+         * Inspectorで設定されている
+         * レーダー機能の初期状態を保存する。
+         */
+        previous_radar_enabled =
+            radar_enabled;
+
+        /*
          * 送信間隔に0以下が設定されていた場合は、
          * 1秒へ戻す。
          */
@@ -140,11 +174,34 @@ public class GameManager : MonoBehaviour
             );
         }
 
-        if (radar == null)
+        /*
+         * レーダー機能がオンの場合だけ、
+         * radar参照が設定されているか確認する。
+         */
+        if (
+            radar_enabled &&
+            radar == null
+        )
         {
             Debug.LogWarning(
                 "GameManagerのRadarが" +
                 "設定されていません。",
+                this
+            );
+        }
+
+        if (radar_enabled)
+        {
+            Debug.Log(
+                "レーダー機能はオンです。",
+                this
+            );
+        }
+        else
+        {
+            Debug.Log(
+                "レーダー機能はオフです。" +
+                " ArduinoからUnityへの受信だけを行います。",
                 this
             );
         }
@@ -187,11 +244,8 @@ public class GameManager : MonoBehaviour
         }
 
         /*
-         * 新しい正常なセンサーデータが
-         * 届いたときだけDataManagerへ保存する。
-         *
-         * 7個や8個の破損したデータは、
-         * SensorReceiver側で破棄される。
+         * レーダー機能のオン・オフに関係なく、
+         * ArduinoからUnityへのセンサーデータ受信は継続する。
          */
         ReceiveSensorData();
 
@@ -202,29 +256,13 @@ public class GameManager : MonoBehaviour
         DataManager.AddScore(1);
 
         /*
-         * レーダー送信用タイマーを進める。
+         * レーダー機能がオンの場合だけ、
+         * UnityからArduinoへレーダーデータを送信する。
          */
-        radar_send_time_count +=
-            Time.deltaTime;
+        UpdateRadarCommunication();
 
-        /*
-         * Inspectorで設定した秒数ごとに、
-         * レーダー情報をArduinoへ送信する。
-         */
-        if (
-            radar_send_time_count >=
-            radar_send_interval
-        )
-        {
-            /*
-             * 0へ戻すのではなく間隔分を引くことで、
-             * フレーム時間による誤差の蓄積を抑える。
-             */
-            radar_send_time_count -=
-                radar_send_interval;
-
-            SendRadarData();
-        }
+        // センサ値デバッグ表示
+        // DataManager.DispSensorData();
 
         UpdateScoreText();
     }
@@ -236,7 +274,10 @@ public class GameManager : MonoBehaviour
 
     /// <summary>
     /// 新しく受信した正常なセンサーデータを
-    /// DataManagerへ保存する
+    /// DataManagerへ保存する。
+    ///
+    /// レーダー機能がオフでも、
+    /// この受信処理は継続する。
     /// </summary>
     private void ReceiveSensorData()
     {
@@ -271,15 +312,118 @@ public class GameManager : MonoBehaviour
 
 
     //==================================================
+    // Radar communication control
+    //==================================================
+
+    /// <summary>
+    /// InspectorのRadar Enabled設定に従って、
+    /// UnityからArduinoへのレーダーデータ送信を制御する。
+    /// </summary>
+    private void UpdateRadarCommunication()
+    {
+        /*
+         * 再生中にInspectorから
+         * レーダー機能が切り替えられた場合。
+         */
+        if (
+            radar_enabled !=
+            previous_radar_enabled
+        )
+        {
+            /*
+             * 再びオンにしたとき、
+             * オフだった時間を送信タイマーへ持ち越さない。
+             */
+            radar_send_time_count = 0f;
+
+            if (radar_enabled)
+            {
+                Debug.Log(
+                    "レーダー機能をオンにしました。" +
+                    " UnityからArduinoへの送信を再開します。",
+                    this
+                );
+
+                if (radar == null)
+                {
+                    Debug.LogWarning(
+                        "GameManagerのRadarが" +
+                        "設定されていません。",
+                        this
+                    );
+                }
+            }
+            else
+            {
+                Debug.Log(
+                    "レーダー機能をオフにしました。" +
+                    " UnityからArduinoへは送信せず、" +
+                    "ArduinoからUnityへの受信だけを継続します。",
+                    this
+                );
+            }
+
+            previous_radar_enabled =
+                radar_enabled;
+        }
+
+        /*
+         * レーダー機能がオフの場合は、
+         * UnityからArduinoへ何も送信しない。
+         */
+        if (!radar_enabled)
+        {
+            radar_send_time_count = 0f;
+
+            return;
+        }
+
+        /*
+         * レーダー送信用タイマーを進める。
+         */
+        radar_send_time_count +=
+            Time.deltaTime;
+
+        /*
+         * Inspectorで設定した秒数ごとに、
+         * レーダー情報をArduinoへ送信する。
+         */
+        if (
+            radar_send_time_count >=
+            radar_send_interval
+        )
+        {
+            /*
+             * 0へ戻すのではなく間隔分を引くことで、
+             * フレーム時間による誤差の蓄積を抑える。
+             */
+            radar_send_time_count -=
+                radar_send_interval;
+
+            SendRadarData();
+        }
+    }
+
+
+    //==================================================
     // Radar send
     //==================================================
 
     /// <summary>
-    /// レーダー情報と接近情報を
-    /// Arduinoへ送信する
+    /// レーダー情報と接近・振動情報を
+    /// Arduinoへ送信する。
     /// </summary>
     private void SendRadarData()
     {
+        /*
+         * このメソッドが直接呼ばれた場合にも、
+         * レーダー機能がオフなら送信しない。
+         */
+        if (!radar_enabled)
+        {
+            return;
+        }
+
         if (radar == null)
         {
             Debug.LogWarning(
@@ -311,7 +455,7 @@ public class GameManager : MonoBehaviour
          * packedRadarData[8]
          *     bit 0～7   ：下側接近度
          *     bit 8～15  ：上側接近度
-         *     bit 16～23 ：障害物接近・振動強度
+         *     bit 16～23 ：HP減少時の振動強度
          */
         uint[] packedRadarData =
             radar.GetRadarData();
@@ -372,11 +516,37 @@ public class GameManager : MonoBehaviour
 
 
     //==================================================
+    // Radar setting access
+    //==================================================
+
+    /// <summary>
+    /// レーダー機能をオン・オフする。
+    /// Inspector以外のスクリプトやUIから
+    /// 切り替える場合にも使用できる。
+    /// </summary>
+    public void SetRadarEnabled(
+        bool enabledValue
+    )
+    {
+        radar_enabled =
+            enabledValue;
+    }
+
+    /// <summary>
+    /// 現在レーダー機能がオンかどうかを取得する。
+    /// </summary>
+    public bool IsRadarEnabled()
+    {
+        return radar_enabled;
+    }
+
+
+    //==================================================
     // Score
     //==================================================
 
     /// <summary>
-    /// スコア表示を更新する
+    /// スコア表示を更新する。
     /// </summary>
     private void UpdateScoreText()
     {
@@ -397,7 +567,7 @@ public class GameManager : MonoBehaviour
     //==================================================
 
     /// <summary>
-    /// 次に岩を生成する時刻を決定する
+    /// 次に岩を生成する時刻を決定する。
     /// </summary>
     private void ScheduleNextSpawn()
     {
@@ -428,9 +598,8 @@ public class GameManager : MonoBehaviour
             randomTiming;
     }
 
-
     /// <summary>
-    /// 岩の生成間隔を短縮する
+    /// 岩の生成間隔を短縮する。
     /// </summary>
     private void ShortenSpawnTiming()
     {
@@ -451,7 +620,8 @@ public class GameManager : MonoBehaviour
             "スポーン間隔を短縮: " +
             spawn_timing_early +
             " ～ " +
-            spawn_timing_late
+            spawn_timing_late,
+            this
         );
     }
 
@@ -461,7 +631,7 @@ public class GameManager : MonoBehaviour
     //==================================================
 
     /// <summary>
-    /// 岩をランダムな位置へ生成する
+    /// 岩をランダムな位置へ生成する。
     /// </summary>
     private bool SpawnStone()
     {
@@ -555,7 +725,7 @@ public class GameManager : MonoBehaviour
     //==================================================
 
     /// <summary>
-    /// リザルト画面へ移動する
+    /// リザルト画面へ移動する。
     /// </summary>
     public void FinishGame()
     {

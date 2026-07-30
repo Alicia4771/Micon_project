@@ -5490,6 +5490,9 @@ MonoBehaviour:
   m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::SensorReceiver
   baudRate: 115200
+  missingValueFillMode: 0
+  sensorReceiveTimeoutSeconds: 0.5
+  sensorTimeoutWarningInterval: 1
 --- !u!4 &306143564
 Transform:
   m_ObjectHideFlags: 0
@@ -6401,8 +6404,15 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: 8b0653bb2a81643d98d5c2f00a334e10, type: 3}
   m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::Airplane
+  movementControlMode: 0
+  airplaneRigidbody: {fileID: 918405963}
+  move_x_adjustment: 0.3
+  move_y_adjustment: 0.3
+  move_z_adjustment: 0
+  rotation_x_move_threshold: 1
+  rotation_y_move_threshold: 1
+  rotation_z_move_threshold: 1
   airplaneHpSlider: {fileID: 1411137975}
-  radarScript: {fileID: 1530697549}
 --- !u!54 &918405963
 Rigidbody:
   m_ObjectHideFlags: 0
@@ -6428,7 +6438,7 @@ Rigidbody:
   m_UseGravity: 0
   m_IsKinematic: 0
   m_Interpolate: 0
-  m_Constraints: 8
+  m_Constraints: 14
   m_CollisionDetection: 0
 --- !u!136 &918405964
 CapsuleCollider:
@@ -6471,15 +6481,15 @@ MonoBehaviour:
   m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::ControlFromSensor
   control_mode: 3
-  max_pitch_angle: 30
+  max_pitch_angle: 90
   pitch_sensitivity: 1
   invert_pitch: 0
   max_yaw_angle: 180
   yaw_sensitivity: 1
   invert_yaw: 0
-  max_roll_angle: 45
+  max_roll_angle: 90
   roll_sensitivity: 1
-  invert_roll: 0
+  invert_roll: 1
   pitch_gyro_axis: 0
   yaw_gyro_axis: 2
   roll_gyro_axis: 1
@@ -6487,8 +6497,8 @@ MonoBehaviour:
   gyro_speed_scale: 1
   minimum_angular_speed: 10
   maximum_angular_speed: 360
-  rotation_smooth_time: 0.03
-  calibration_key: 99
+  rotation_smooth_time: 0.02
+  calibration_key: 17
 --- !u!1 &1113493799
 GameObject:
   m_ObjectHideFlags: 0
@@ -691238,7 +691248,12 @@ MonoBehaviour:
   dangerTexture: {fileID: 2800000, guid: 93dc221036ddd45d7995af3141b9ff63, type: 3}
   smokeEffect: {fileID: 1612912678}
   fireEffect: {fileID: 212187891}
+  radarScript: {fileID: 0}
   gameManager: {fileID: 1781325351}
+  hp_max: 1000
+  hp_min: 0
+  hp_danger_threshold: 200
+  hp_caution_threshold: 500
 --- !u!1 &1530697548
 GameObject:
   m_ObjectHideFlags: 0
@@ -691277,8 +691292,7 @@ MonoBehaviour:
   seaSurface: {fileID: 1113493804}
   verticalApproachRange: 10
   verticalObstacleHorizontalRange: 35
-  vibrationApproachRange: 30
-  collisionVibrationHoldSeconds: 1.5
+  damageVibrationHoldSeconds: 1.5
 --- !u!4 &1530697550
 Transform:
   m_ObjectHideFlags: 0
@@ -696339,6 +696353,7 @@ MonoBehaviour:
   m_EditorClassIdentifier: Assembly-CSharp::GameManagre
   sensorReceiver: {fileID: 306143563}
   radar: {fileID: 1530697549}
+  radar_enabled: 1
   radar_send_interval: 1
   stonePrefabs:
   - {fileID: 1855089327572734542, guid: cb2316aca7651418b993625e20dac617, type: 3}

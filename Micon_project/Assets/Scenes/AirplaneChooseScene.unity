@@ -685060,7 +685060,7 @@ MonoBehaviour:
   startSceneCamera: {fileID: 1504140452}
   leftButton: {fileID: 245816746}
   rightButton: {fileID: 1176929145}
-  leftAirplaneSceneName: MainScene_Goal_ari
+  leftAirplaneSceneName: MainScene
   centerAirplaneSceneName: MainScene
   rightAirplaneSceneName: MainScene
   sensorReceiver: {fileID: 895574172}
@@ -685769,6 +685769,9 @@ MonoBehaviour:
   m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::SensorReceiver
   baudRate: 115200
+  missingValueFillMode: 0
+  sensorReceiveTimeoutSeconds: 0.5
+  sensorTimeoutWarningInterval: 1
 --- !u!4 &895574173
 Transform:
   m_ObjectHideFlags: 0

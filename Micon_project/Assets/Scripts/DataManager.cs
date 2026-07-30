@@ -302,6 +302,15 @@ public static class DataManager
         return has_received_sensor_data;
     }
 
+    public static bool DispSensorData()
+    {
+        Debug.Log("euler        : " + euler_sensor_value + "\n");
+        Debug.Log("gyro         : " + gyro_sensor_value + "\n");
+        Debug.Log("acceleration : " + acceleration_sensor_value + "\n");
+
+        return true;
+    }
+
 
     /// <summary>
     /// スコアを加算する

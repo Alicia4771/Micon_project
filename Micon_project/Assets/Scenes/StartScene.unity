@@ -703,7 +703,7 @@ MonoBehaviour:
   m_OnCullStateChanged:
     m_PersistentCalls:
       m_Calls: []
-  m_text: Frighting Simulation
+  m_text: Flighting Simulation
   m_isRightToLeft: 0
   m_fontAsset: {fileID: 11400000, guid: 7fc1e0f3ecb6f4a05b9a7acb4dd77e43, type: 2}
   m_sharedMaterial: {fileID: -8181528534862848223, guid: 7fc1e0f3ecb6f4a05b9a7acb4dd77e43, type: 2}
@@ -686281,9 +686281,10 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: 42fe6c0588a6e4660b707fcecdb1bb87, type: 3}
   m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::SensorReceiver
-  portName: /dev/cu.usbserial-AQ01LGU4
   baudRate: 115200
   missingValueFillMode: 0
+  sensorReceiveTimeoutSeconds: 0.5
+  sensorTimeoutWarningInterval: 1
 --- !u!4 &1832806933
 Transform:
   m_ObjectHideFlags: 0

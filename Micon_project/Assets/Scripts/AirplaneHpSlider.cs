@@ -3,140 +3,488 @@ using UnityEngine.UI;
 
 public class AirplaneHpSlider : MonoBehaviour
 {
+    //==================================================
+    // UI
+    //==================================================
+
     [Header("UI")]
-    [SerializeField] private Slider hpSlider;
-    [SerializeField] private Image fillImage;
-    [SerializeField] private RawImage airplaneRawImage;
+
+    [SerializeField]
+    private Slider hpSlider;
+
+    [SerializeField]
+    private Image fillImage;
+
+    [SerializeField]
+    private RawImage airplaneRawImage;
+
+    //==================================================
+    // Fill colors
+    //==================================================
 
     [Header("Fill Colors")]
-    [SerializeField] private Color normalColor = Color.green;
-    [SerializeField] private Color cautionColor = Color.yellow;
-    [SerializeField] private Color dangerColor = Color.red;
+
+    [SerializeField]
+    private Color normalColor =
+        Color.green;
+
+    [SerializeField]
+    private Color cautionColor =
+        Color.yellow;
+
+    [SerializeField]
+    private Color dangerColor =
+        Color.red;
+
+    //==================================================
+    // Airplane images
+    //==================================================
 
     [Header("Airplane Images")]
-    [SerializeField] private Texture normalTexture;
-    [SerializeField] private Texture cautionTexture;
-    [SerializeField] private Texture dangerTexture;
+
+    [SerializeField]
+    private Texture normalTexture;
+
+    [SerializeField]
+    private Texture cautionTexture;
+
+    [SerializeField]
+    private Texture dangerTexture;
+
+    //==================================================
+    // Damage effects
+    //==================================================
 
     [Header("Damage Effects")]
-    [SerializeField] private GameObject smokeEffect;
-    [SerializeField] private GameObject fireEffect;
 
+    [SerializeField]
+    private GameObject smokeEffect;
+
+    [SerializeField]
+    private GameObject fireEffect;
+
+    //==================================================
+    // Damage vibration
+    //==================================================
+
+    [Header("Damage Vibration")]
+
+    [SerializeField,
+     Tooltip("HPが減少したときの振動を管理するradarコンポーネント")]
+    private radar radarScript;
+
+    //==================================================
+    // Game manager
+    //==================================================
+
+    [Header("Game Manager")]
+
+    [SerializeField]
+    private GameManager gameManager;
+
+    //==================================================
+    // HP
+    //==================================================
+
+    [Header("HP Settings")]
+
+    [SerializeField, Min(1)]
     private int hp_max = 1000;
-    private int hp_min = 0;
-    private int hp_now = 1000;
 
+    [SerializeField, Min(0)]
+    private int hp_min = 0;
+
+    [SerializeField, Min(0)]
     private int hp_danger_threshold = 200;
+
+    [SerializeField, Min(0)]
     private int hp_caution_threshold = 500;
 
+    private int hp_now = 1000;
 
-    [SerializeField] private GameManager gameManager;
+    //==================================================
+    // Start
+    //==================================================
 
     private void Start()
     {
+        /*
+         * 最大HPより最小HPが大きくならないようにする。
+         */
+        hp_max =
+            Mathf.Max(
+                1,
+                hp_max
+            );
+
+        hp_min =
+            Mathf.Clamp(
+                hp_min,
+                0,
+                hp_max
+            );
+
+        hp_caution_threshold =
+            Mathf.Clamp(
+                hp_caution_threshold,
+                hp_min,
+                hp_max
+            );
+
+        hp_danger_threshold =
+            Mathf.Clamp(
+                hp_danger_threshold,
+                hp_min,
+                hp_caution_threshold
+            );
+
         hp_now = hp_max;
 
         if (hpSlider == null)
         {
-            hpSlider = GetComponent<Slider>();
+            hpSlider =
+                GetComponent<Slider>();
         }
 
-        hpSlider.minValue = hp_min;
-        hpSlider.maxValue = hp_max;
+        if (hpSlider != null)
+        {
+            hpSlider.minValue =
+                hp_min;
 
-        // 最初はエフェクトを非表示
+            hpSlider.maxValue =
+                hp_max;
+        }
+        else
+        {
+            Debug.LogError(
+                "AirplaneHpSliderにSliderが" +
+                "設定されていません。",
+                this
+            );
+        }
+
+        /*
+         * 最初はエフェクトを非表示にする。
+         */
         if (smokeEffect != null)
         {
-            smokeEffect.SetActive(false);
+            smokeEffect.SetActive(
+                false
+            );
         }
 
         if (fireEffect != null)
         {
-            fireEffect.SetActive(false);
+            fireEffect.SetActive(
+                false
+            );
+        }
+
+        if (radarScript == null)
+        {
+            Debug.LogWarning(
+                "AirplaneHpSliderのRadar Scriptが" +
+                "設定されていません。" +
+                " HPが減少しても振動できません。",
+                this
+            );
+        }
+
+        if (gameManager == null)
+        {
+            Debug.LogWarning(
+                "AirplaneHpSliderのGame Managerが" +
+                "設定されていません。",
+                this
+            );
         }
 
         UpdateHpUI();
     }
 
+    //==================================================
+    // HP UI
+    //==================================================
+
+    /// <summary>
+    /// 現在のHPに合わせて、
+    /// UI、画像、エフェクトを更新する。
+    /// </summary>
     private void UpdateHpUI()
     {
-        hpSlider.value = hp_now;
+        if (hpSlider != null)
+        {
+            hpSlider.value =
+                hp_now;
+        }
 
-        float hpRate = (float)hp_now / hp_max;
+        float hpRate =
+            hp_max > 0
+                ? (float)hp_now /
+                  hp_max
+                : 0f;
 
-        if (hpRate <= (float)hp_danger_threshold / hp_max)
+        float dangerRate =
+            hp_max > 0
+                ? (float)hp_danger_threshold /
+                  hp_max
+                : 0f;
+
+        float cautionRate =
+            hp_max > 0
+                ? (float)hp_caution_threshold /
+                  hp_max
+                : 0f;
+
+        if (hpRate <= dangerRate)
         {
             // 危険状態
-            fillImage.color = dangerColor;
-            airplaneRawImage.texture = dangerTexture;
+            if (fillImage != null)
+            {
+                fillImage.color =
+                    dangerColor;
+            }
+
+            if (
+                airplaneRawImage != null &&
+                dangerTexture != null
+            )
+            {
+                airplaneRawImage.texture =
+                    dangerTexture;
+            }
 
             if (smokeEffect != null)
             {
-                smokeEffect.SetActive(true);
+                smokeEffect.SetActive(
+                    true
+                );
             }
 
             if (fireEffect != null)
             {
-                fireEffect.SetActive(true);
+                fireEffect.SetActive(
+                    true
+                );
             }
         }
-        else if (hpRate <= (float)hp_caution_threshold / hp_max)
+        else if (hpRate <= cautionRate)
         {
             // 注意状態
-            fillImage.color = cautionColor;
-            airplaneRawImage.texture = cautionTexture;
+            if (fillImage != null)
+            {
+                fillImage.color =
+                    cautionColor;
+            }
+
+            if (
+                airplaneRawImage != null &&
+                cautionTexture != null
+            )
+            {
+                airplaneRawImage.texture =
+                    cautionTexture;
+            }
 
             if (smokeEffect != null)
             {
-                smokeEffect.SetActive(true);
+                smokeEffect.SetActive(
+                    true
+                );
             }
 
             if (fireEffect != null)
             {
-                fireEffect.SetActive(false);
+                fireEffect.SetActive(
+                    false
+                );
             }
         }
         else
         {
             // 通常状態
-            fillImage.color = normalColor;
-            airplaneRawImage.texture = normalTexture;
+            if (fillImage != null)
+            {
+                fillImage.color =
+                    normalColor;
+            }
+
+            if (
+                airplaneRawImage != null &&
+                normalTexture != null
+            )
+            {
+                airplaneRawImage.texture =
+                    normalTexture;
+            }
 
             if (smokeEffect != null)
             {
-                smokeEffect.SetActive(false);
+                smokeEffect.SetActive(
+                    false
+                );
             }
 
             if (fireEffect != null)
             {
-                fireEffect.SetActive(false);
+                fireEffect.SetActive(
+                    false
+                );
             }
         }
     }
 
-    public void Damage(int damage)
+    //==================================================
+    // Damage
+    //==================================================
+
+    /// <summary>
+    /// 飛行機のHPを減少させる。
+    ///
+    /// HPが実際に減少した場合だけ、
+    /// radarへ振動開始を通知する。
+    /// </summary>
+    public void Damage(
+        int damage
+    )
     {
-        hp_now -= damage;
-
-        if (hp_now < hp_min)
+        /*
+         * 0以下のダメージでは、
+         * HPも振動状態も変更しない。
+         */
+        if (damage <= 0)
         {
-            hp_now = hp_min;
-
-            gameManager.FinishGame();
+            return;
         }
+
+        /*
+         * HPがすでに最小値の場合は、
+         * それ以上減少しないため振動もさせない。
+         */
+        if (hp_now <= hp_min)
+        {
+            return;
+        }
+
+        int previousHp =
+            hp_now;
+
+        hp_now -=
+            damage;
+
+        hp_now =
+            Mathf.Clamp(
+                hp_now,
+                hp_min,
+                hp_max
+            );
+
+        /*
+         * HPが実際に減少した場合だけ、
+         * 振動モーターの動作を通知する。
+         */
+        if (hp_now < previousHp)
+        {
+            if (radarScript != null)
+            {
+                radarScript.NotifyDamage();
+            }
+            else
+            {
+                Debug.LogWarning(
+                    "AirplaneHpSliderのRadar Scriptが" +
+                    "設定されていないため、" +
+                    "HP減少時の振動を開始できません。",
+                    this
+                );
+            }
+
+            Debug.Log(
+                $"HPが減少しました。" +
+                $" HP: {previousHp} → {hp_now}" +
+                $" Damage: {damage}",
+                this
+            );
+        }
+
+        UpdateHpUI();
+
+        /*
+         * HPが最小値になったら、
+         * リザルト画面へ移動する。
+         */
+        if (hp_now <= hp_min)
+        {
+            if (gameManager != null)
+            {
+                gameManager.FinishGame();
+            }
+            else
+            {
+                Debug.LogWarning(
+                    "Game Managerが設定されていないため、" +
+                    "ゲーム終了処理を実行できません。",
+                    this
+                );
+            }
+        }
+    }
+
+    //==================================================
+    // Heal
+    //==================================================
+
+    /// <summary>
+    /// 飛行機のHPを回復する。
+    /// 回復時には振動させない。
+    /// </summary>
+    public void Heal(
+        int heal
+    )
+    {
+        if (heal <= 0)
+        {
+            return;
+        }
+
+        hp_now +=
+            heal;
+
+        hp_now =
+            Mathf.Clamp(
+                hp_now,
+                hp_min,
+                hp_max
+            );
 
         UpdateHpUI();
     }
 
-    public void Heal(int heal)
+    //==================================================
+    // Getters
+    //==================================================
+
+    /// <summary>
+    /// 現在のHPを取得する。
+    /// </summary>
+    public int GetCurrentHp()
     {
-        hp_now += heal;
+        return hp_now;
+    }
 
-        if (hp_now > hp_max)
-        {
-            hp_now = hp_max;
-        }
+    /// <summary>
+    /// 最大HPを取得する。
+    /// </summary>
+    public int GetMaxHp()
+    {
+        return hp_max;
+    }
 
-        UpdateHpUI();
+    /// <summary>
+    /// 最小HPを取得する。
+    /// </summary>
+    public int GetMinHp()
+    {
+        return hp_min;
     }
 }

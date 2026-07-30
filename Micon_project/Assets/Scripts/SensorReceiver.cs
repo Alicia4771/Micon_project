@@ -63,6 +63,20 @@ public class SensorReceiver : MonoBehaviour
     private int activeMissingValueFillMode;
 
     //==================================================
+    // Sensor timeout settings
+    //==================================================
+
+    [Header("Sensor Timeout Settings")]
+
+    [SerializeField, Min(0.1f)]
+    [Tooltip("この秒数以上、正常なセンサーデータを受信できなければタイムアウトとして警告する")]
+    private float sensorReceiveTimeoutSeconds = 0.5f;
+
+    [SerializeField, Min(0.1f)]
+    [Tooltip("センサー受信タイムアウト警告を再表示する間隔（秒）")]
+    private float sensorTimeoutWarningInterval = 1.0f;
+
+    //==================================================
     // Received sensor data
     //==================================================
 
@@ -101,6 +115,22 @@ public class SensorReceiver : MonoBehaviour
      * 前回の取得後に新しいデータを受信したか。
      */
     private bool hasNewSensorData;
+
+    /*
+     * 最後に正常なセンサーデータを受信したUTC時刻。
+     *
+     * 読み取りスレッドとメインスレッドの両方から
+     * 参照するため、dataLockObjで保護する。
+     */
+    private long lastValidSensorReceiveTicks = 0;
+
+    /*
+     * シリアルポートを正常に開いたUTC時刻。
+     *
+     * 起動直後にまだ正常データを1件も受信していない場合の
+     * タイムアウト判定に使用する。
+     */
+    private long serialOpenTicks = 0;
 
     //==================================================
     // Serial
@@ -144,6 +174,12 @@ public class SensorReceiver : MonoBehaviour
 
     private float nextInvalidLogTime;
 
+    /*
+     * センサー受信タイムアウト警告を
+     * 次に表示できる時刻。
+     */
+    private float nextSensorTimeoutLogTime;
+
     //==================================================
     // Locks
     //==================================================
@@ -181,7 +217,7 @@ public class SensorReceiver : MonoBehaviour
         /*
          * ReadLine()が永久に停止しないようにする。
          */
-        serial.ReadTimeout = 50;
+        serial.ReadTimeout = 200;
 
         /*
          * 書き込み処理が長時間停止しないようにする。
@@ -203,6 +239,20 @@ public class SensorReceiver : MonoBehaviour
              * 古い送信データを破棄する。
              */
             serial.DiscardOutBuffer();
+
+            /*
+             * 起動直後のタイムアウト判定に使用するため、
+             * ポートを正常に開いた時刻を保存する。
+             */
+            lock (dataLockObj)
+            {
+                serialOpenTicks =
+                    DateTime.UtcNow.Ticks;
+
+                lastValidSensorReceiveTicks = 0;
+            }
+
+            nextSensorTimeoutLogTime = 0f;
 
             Debug.Log(
                 "SerialPort Opened: " +
@@ -252,6 +302,8 @@ public class SensorReceiver : MonoBehaviour
         OutputInvalidDataWarning();
 
         OutputCompletionErrors();
+
+        OutputSensorTimeoutWarning();
     }
 
     /// <summary>
@@ -376,6 +428,72 @@ public class SensorReceiver : MonoBehaviour
     }
 
     //==================================================
+    // Sensor timeout warning
+    //==================================================
+
+    /// <summary>
+    /// 一定時間、正常なセンサーデータを受信できていない場合に、
+    /// 一定間隔で警告を出力する。
+    /// </summary>
+    private void OutputSensorTimeoutWarning()
+    {
+        if (
+            serial == null ||
+            !serial.IsOpen
+        )
+        {
+            return;
+        }
+
+        float timeoutSeconds =
+            Mathf.Max(
+                0.1f,
+                sensorReceiveTimeoutSeconds
+            );
+
+        if (HasRecentSensorData(timeoutSeconds))
+        {
+            return;
+        }
+
+        double elapsedSeconds =
+            GetSecondsSinceLastValidSensorData();
+
+        /*
+         * ポートを開いた直後は、最初のデータを待つため、
+         * 指定したタイムアウト時間が経過するまでは警告しない。
+         */
+        if (elapsedSeconds < timeoutSeconds)
+        {
+            return;
+        }
+
+        if (
+            Time.unscaledTime <
+            nextSensorTimeoutLogTime
+        )
+        {
+            return;
+        }
+
+        Debug.LogWarning(
+            "[SENSOR TIMEOUT] " +
+            $"過去{timeoutSeconds:F2}秒間、" +
+            "正常なセンサーデータを受信していません。" +
+            $" 最終正常受信からの経過時間=" +
+            $"{elapsedSeconds:F2}秒",
+            this
+        );
+
+        nextSensorTimeoutLogTime =
+            Time.unscaledTime +
+            Mathf.Max(
+                0.1f,
+                sensorTimeoutWarningInterval
+            );
+    }
+
+    //==================================================
     // Read
     //==================================================
 
@@ -444,6 +562,12 @@ public class SensorReceiver : MonoBehaviour
                         normalizedLine;
 
                     hasNewSensorData = true;
+
+                    /*
+                     * 正常な1行を受信できた時刻を保存する。
+                     */
+                    lastValidSensorReceiveTicks =
+                        DateTime.UtcNow.Ticks;
                 }
             }
             catch (TimeoutException)
@@ -924,6 +1048,87 @@ public class SensorReceiver : MonoBehaviour
     }
 
     /// <summary>
+    /// 指定した秒数以内に、正常なセンサーデータを
+    /// 受信できているか確認する。
+    /// </summary>
+    /// <param name="timeoutSeconds">
+    /// 正常受信として扱う最大経過時間（秒）
+    /// </param>
+    public bool HasRecentSensorData(
+        float timeoutSeconds
+    )
+    {
+        long lastReceiveTicks;
+
+        lock (dataLockObj)
+        {
+            lastReceiveTicks =
+                lastValidSensorReceiveTicks;
+        }
+
+        /*
+         * まだ一度も正常なデータを受信していない。
+         */
+        if (lastReceiveTicks <= 0)
+        {
+            return false;
+        }
+
+        double elapsedSeconds =
+            (
+                DateTime.UtcNow.Ticks -
+                lastReceiveTicks
+            ) /
+            (double)TimeSpan.TicksPerSecond;
+
+        return
+            elapsedSeconds <=
+            Mathf.Max(
+                0.01f,
+                timeoutSeconds
+            );
+    }
+
+    /// <summary>
+    /// 最後の正常受信からの経過時間を秒で返す。
+    ///
+    /// まだ一度も正常受信していない場合は、
+    /// シリアルポートを開いてからの経過時間を返す。
+    /// </summary>
+    public double GetSecondsSinceLastValidSensorData()
+    {
+        long referenceTicks;
+
+        lock (dataLockObj)
+        {
+            referenceTicks =
+                lastValidSensorReceiveTicks > 0
+                    ? lastValidSensorReceiveTicks
+                    : serialOpenTicks;
+        }
+
+        if (referenceTicks <= 0)
+        {
+            return double.PositiveInfinity;
+        }
+
+        long currentTicks =
+            DateTime.UtcNow.Ticks;
+
+        if (currentTicks <= referenceTicks)
+        {
+            return 0.0;
+        }
+
+        return
+            (
+                currentTicks -
+                referenceTicks
+            ) /
+            (double)TimeSpan.TicksPerSecond;
+    }
+
+    /// <summary>
     /// これまでに破棄したデータ数を取得する。
     /// </summary>
     public int GetInvalidSensorLineCount()
@@ -956,7 +1161,7 @@ public class SensorReceiver : MonoBehaviour
         running = false;
 
         /*
-         * ReadTimeoutが50msなので、
+         * ReadTimeoutが200msなので、
          * 通常は短時間で読み取りスレッドが終了する。
          */
         if (
@@ -995,6 +1200,13 @@ public class SensorReceiver : MonoBehaviour
 
                 serial = null;
             }
+        }
+
+        lock (dataLockObj)
+        {
+            serialOpenTicks = 0;
+            lastValidSensorReceiveTicks = 0;
+            hasNewSensorData = false;
         }
 
         readThread = null;
