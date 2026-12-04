@@ -52,6 +52,17 @@ public class Airplane : MonoBehaviour
     private float move_y;
     private float move_z;
 
+    [Header("Horizontal Movement Limits")]
+
+    [SerializeField, Tooltip("Transform制御時に左右の移動範囲を制限する")]
+    private bool limitHorizontalMovement = true;
+
+    [SerializeField, Tooltip("機体の中心が移動できるワールドX座標の最小値")]
+    private float minimumPositionX = -20f;
+
+    [SerializeField, Tooltip("機体の中心が移動できるワールドX座標の最大値")]
+    private float maximumPositionX = 20f;
+
     [Header("Movement Speed")]
 
     [SerializeField,
@@ -135,6 +146,11 @@ public class Airplane : MonoBehaviour
 
     private void Start()
     {
+        // シーンに設定された移動量を基準に、一度だけ倍率を適用する。
+        AirplanePerformance performance = AirplaneSelection.GetSelectedPerformance();
+        move_x_adjustment *= performance.MovementMultiplier;
+        move_y_adjustment *= performance.MovementMultiplier;
+
         rotation_x = 0f;
         rotation_y = 0f;
         rotation_z = 0f;
@@ -443,7 +459,7 @@ public class Airplane : MonoBehaviour
     //==================================================
 
     /// <summary>
-    /// 従来方式でTransformの位置を直接変更する。
+    /// Transformで移動し、必要に応じて左右の座標を制限する。
     /// </summary>
     private void MoveByTransform()
     {
@@ -454,9 +470,19 @@ public class Airplane : MonoBehaviour
                 move_z
             );
 
-        transform.position +=
+        Vector3 nextPosition = transform.position +
             move *
             Time.deltaTime;
+
+        if (limitHorizontalMovement)
+        {
+            // 最小値と最大値を逆に入力した場合にも対応する。
+            float minimumX = Mathf.Min(minimumPositionX, maximumPositionX);
+            float maximumX = Mathf.Max(minimumPositionX, maximumPositionX);
+            nextPosition.x = Mathf.Clamp(nextPosition.x, minimumX, maximumX);
+        }
+
+        transform.position = nextPosition;
     }
 
 

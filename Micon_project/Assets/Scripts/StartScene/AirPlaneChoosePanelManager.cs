@@ -13,6 +13,19 @@ public class AirPlaneChoosePanelManager : MonoBehaviour
         Z
     }
 
+    public bool TryGetPreviewAirplaneType(out AirplaneType type)
+    {
+        type = AirplaneType.Standard;
+        if (startSceneCamera == null) return false;
+        switch (startSceneCamera.GetCurrentIndex())
+        {
+            case 0: type = leftAirplaneType; return true;
+            case 1: type = centerAirplaneType; return true;
+            case 2: type = rightAirplaneType; return true;
+            default: return false;
+        }
+    }
+
     [Header("Camera")]
     [SerializeField]
     private StartSceneCamera startSceneCamera;
@@ -23,6 +36,16 @@ public class AirPlaneChoosePanelManager : MonoBehaviour
 
     [SerializeField]
     private GameObject rightButton;
+
+    [Header("Airplane Types")]
+    [SerializeField, Tooltip("左の飛行機の性能タイプ")]
+    private AirplaneType leftAirplaneType = AirplaneType.Standard;
+
+    [SerializeField, Tooltip("中央の飛行機の性能タイプ")]
+    private AirplaneType centerAirplaneType = AirplaneType.Lightweight;
+
+    [SerializeField, Tooltip("右の飛行機の性能タイプ")]
+    private AirplaneType rightAirplaneType = AirplaneType.Heavyweight;
 
     [Header("Scene Names")]
     [SerializeField, Tooltip("左の飛行機を選択したときに遷移するシーン")]
@@ -526,10 +549,29 @@ public class AirPlaneChoosePanelManager : MonoBehaviour
             return;
         }
 
+        AirplaneType selectedType;
+        switch (airplaneIndex)
+        {
+            case 0:
+                selectedType = leftAirplaneType;
+                break;
+            case 1:
+                selectedType = centerAirplaneType;
+                break;
+            case 2:
+                selectedType = rightAirplaneType;
+                break;
+            default:
+                Debug.LogError($"不正な飛行機番号です。index={airplaneIndex}", this);
+                return;
+        }
+
+        AirplaneSelection.Select(selectedType);
         isLoadingScene = true;
 
         Debug.Log(
             $"飛行機{airplaneIndex}を選択しました。" +
+            $" 性能タイプ: {selectedType} " +
             $"{sceneName}へ遷移します。",
             this
         );

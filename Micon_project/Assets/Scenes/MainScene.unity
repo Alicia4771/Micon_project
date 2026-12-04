@@ -5845,7 +5845,7 @@ Transform:
   m_GameObject: {fileID: 499099677}
   serializedVersion: 2
   m_LocalRotation: {x: -0, y: -0, z: -0, w: 1}
-  m_LocalPosition: {x: -130, y: 0, z: 0}
+  m_LocalPosition: {x: -120, y: 0, z: 0}
   m_LocalScale: {x: 1, y: 1, z: 1}
   m_ConstrainProportionsScale: 0
   m_Children: []
@@ -6208,7 +6208,7 @@ Transform:
   m_GameObject: {fileID: 884734837}
   serializedVersion: 2
   m_LocalRotation: {x: -0, y: -0, z: -0, w: 1}
-  m_LocalPosition: {x: 130, y: 0, z: 0}
+  m_LocalPosition: {x: 120, y: 0, z: 0}
   m_LocalScale: {x: 1, y: 1, z: 1}
   m_ConstrainProportionsScale: 0
   m_Children: []
@@ -6406,6 +6406,9 @@ MonoBehaviour:
   m_EditorClassIdentifier: Assembly-CSharp::Airplane
   movementControlMode: 0
   airplaneRigidbody: {fileID: 918405963}
+  limitHorizontalMovement: 1
+  minimumPositionX: -22
+  maximumPositionX: 22
   move_x_adjustment: 0.3
   move_y_adjustment: 0.3
   move_z_adjustment: 0
@@ -691289,6 +691292,9 @@ MonoBehaviour:
   radarRange: 200
   forwardAngleOffset: 0
   mirrorHorizontal: 0
+  headingFrontThreshold: 15
+  headingSideThreshold: 45
+  headingRearThreshold: 90
   seaSurface: {fileID: 1113493804}
   verticalApproachRange: 10
   verticalObstacleHorizontalRange: 35

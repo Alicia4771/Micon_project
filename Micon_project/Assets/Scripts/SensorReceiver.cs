@@ -43,6 +43,16 @@ public class SensorReceiver : MonoBehaviour
     [SerializeField]
     private int baudRate = 115200;
 
+    [Header("Received Data Logging")]
+    [SerializeField, Tooltip("補完・変換前の受信行をConsoleに表示する。診断時のみ有効にしてください")]
+    private bool logRawReceivedData = false;
+
+    private int activeRawLogging;
+    private const int MaxPendingRawLogs = 256;
+    private readonly Queue<string> pendingRawLogs = new Queue<string>();
+    private readonly object rawLogLock = new object();
+    private int droppedRawLogCount;
+
     //==================================================
     // Missing-value completion settings
     //==================================================
@@ -199,6 +209,7 @@ public class SensorReceiver : MonoBehaviour
 
     private void Start()
     {
+        Volatile.Write(ref activeRawLogging, logRawReceivedData ? 1 : 0);
         Volatile.Write(
             ref activeMissingValueFillMode,
             (int)missingValueFillMode
@@ -288,6 +299,8 @@ public class SensorReceiver : MonoBehaviour
 
     private void Update()
     {
+        Volatile.Write(ref activeRawLogging, logRawReceivedData ? 1 : 0);
+        OutputRawReceivedData();
         /*
          * 再生中にInspectorの選択を変更した場合にも、
          * 読み取りスレッド側へ反映する。
@@ -310,6 +323,37 @@ public class SensorReceiver : MonoBehaviour
     /// 読み取りスレッドで発生した
     /// シリアルエラーを出力する。
     /// </summary>
+    private void OutputRawReceivedData()
+    {
+        string[] lines;
+        int dropped;
+        lock (rawLogLock)
+        {
+            if (!logRawReceivedData)
+            {
+                pendingRawLogs.Clear();
+                droppedRawLogCount = 0;
+                return;
+            }
+
+            lines = pendingRawLogs.ToArray();
+            pendingRawLogs.Clear();
+            dropped = droppedRawLogCount;
+            droppedRawLogCount = 0;
+        }
+
+        foreach (string line in lines)
+        {
+            // 改行はReadLineで除去されるが、空白や欠落した文字列はそのまま表示する。
+            Debug.Log("[Arduino受信] " + line, this);
+        }
+
+        if (dropped > 0)
+        {
+            Debug.LogWarning($"[Arduino受信ログ] キュー上限により{dropped}行のログを省略しました。受信処理自体は継続しています。", this);
+        }
+    }
+
     private void OutputPendingSerialError()
     {
         string serialError = null;
@@ -511,8 +555,21 @@ public class SensorReceiver : MonoBehaviour
         {
             try
             {
-                string line =
-                    serial.ReadLine().Trim();
+                string rawLine = serial.ReadLine();
+                if (Volatile.Read(ref activeRawLogging) != 0)
+                {
+                    lock (rawLogLock)
+                    {
+                        if (pendingRawLogs.Count >= MaxPendingRawLogs)
+                        {
+                            pendingRawLogs.Dequeue();
+                            droppedRawLogCount++;
+                        }
+                        pendingRawLogs.Enqueue(rawLine);
+                    }
+                }
+
+                string line = rawLine.Trim();
 
                 bool normalizeResult =
                     TryNormalizeSensorLine(

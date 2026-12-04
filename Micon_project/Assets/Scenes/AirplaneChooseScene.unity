@@ -684869,7 +684869,7 @@ RectTransform:
   m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
   m_AnchorMin: {x: 0.5, y: 0.5}
   m_AnchorMax: {x: 0.5, y: 0.5}
-  m_AnchoredPosition: {x: -320, y: 0}
+  m_AnchoredPosition: {x: -320, y: -70}
   m_SizeDelta: {x: 120, y: 120}
   m_Pivot: {x: 0.5, y: 0.5}
 --- !u!114 &245816748
@@ -685060,6 +685060,9 @@ MonoBehaviour:
   startSceneCamera: {fileID: 1504140452}
   leftButton: {fileID: 245816746}
   rightButton: {fileID: 1176929145}
+  leftAirplaneType: 0
+  centerAirplaneType: 1
+  rightAirplaneType: 2
   leftAirplaneSceneName: MainScene
   centerAirplaneSceneName: MainScene
   rightAirplaneSceneName: MainScene
@@ -685646,6 +685649,7 @@ GameObject:
   serializedVersion: 6
   m_Component:
   - component: {fileID: 818715174}
+  - component: {fileID: 818715175}
   - component: {fileID: 818715173}
   - component: {fileID: 818715172}
   - component: {fileID: 818715171}
@@ -685739,6 +685743,23 @@ RectTransform:
   m_AnchoredPosition: {x: 0, y: 0}
   m_SizeDelta: {x: 0, y: 0}
   m_Pivot: {x: 0, y: 0}
+--- !u!114 &818715175
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 818715170}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: eb2033ac506546218eb0026a11acd0d2, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Assembly-CSharp::AirplanePerformancePanel
+  chooseManager: {fileID: 371317646}
+  targetCanvas: {fileID: 818715173}
+  fontAsset: {fileID: 11400000, guid: e369159af1c384092b1bab4b815b9e8f, type: 2}
+  topLeftMargin: {x: 20, y: 20}
+  panelSize: {x: 220, y: 155}
 --- !u!1 &895574171
 GameObject:
   m_ObjectHideFlags: 0
@@ -685769,6 +685790,7 @@ MonoBehaviour:
   m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::SensorReceiver
   baudRate: 115200
+  logRawReceivedData: 1
   missingValueFillMode: 0
   sensorReceiveTimeoutSeconds: 0.5
   sensorTimeoutWarningInterval: 1
@@ -685823,7 +685845,7 @@ RectTransform:
   m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
   m_AnchorMin: {x: 0.5, y: 0.5}
   m_AnchorMax: {x: 0.5, y: 0.5}
-  m_AnchoredPosition: {x: 320, y: 0}
+  m_AnchoredPosition: {x: 320, y: -70}
   m_SizeDelta: {x: 120, y: 120}
   m_Pivot: {x: 0.5, y: 0.5}
 --- !u!114 &1176929147

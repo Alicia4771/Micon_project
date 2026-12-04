@@ -108,6 +108,13 @@ public class AirplaneHpSlider : MonoBehaviour
 
     private void Start()
     {
+        // 現在HP・Sliderの初期化より先に機体性能を適用する。
+        AirplanePerformance performance = AirplaneSelection.GetSelectedPerformance();
+        hp_max = performance.MaxHp;
+        hp_min = 0;
+        hp_caution_threshold = Mathf.RoundToInt(hp_max * 0.5f);
+        hp_danger_threshold = Mathf.RoundToInt(hp_max * 0.2f);
+
         /*
          * 最大HPより最小HPが大きくならないようにする。
          */

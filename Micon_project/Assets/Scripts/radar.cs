@@ -4,7 +4,7 @@ using UnityEngine.Serialization;
 public class radar : MonoBehaviour
 {
     private const int MatrixSize = 16;
-    private const int LastObstacleRow = 13;
+    private const int LastObstacleRow = 12;
 
     private const int RadarWordCount = 8;
     private const int TransmitWordCount = 9;
@@ -60,6 +60,20 @@ public class radar : MonoBehaviour
 
     private bool hasFixedRadarForward = false;
 
+    [Header("Airplane Heading Display")]
+
+    [SerializeField, Range(0.1f, 179f)]
+    [Tooltip("正面の2点表示から斜め前の1点表示へ切り替える角度（度）")]
+    private float headingFrontThreshold = 15f;
+
+    [SerializeField, Range(0.1f, 179f)]
+    [Tooltip("斜め前から横向き表示へ切り替える角度。正面の閾値以上に設定する（度）")]
+    private float headingSideThreshold = 45f;
+
+    [SerializeField, Range(0.1f, 180f)]
+    [Tooltip("横向きから後ろ寄り表示へ切り替える角度。横向きの閾値以上に設定する（度）")]
+    private float headingRearThreshold = 90f;
+
     //==================================================
     // Vertical approach
     //==================================================
@@ -100,8 +114,8 @@ public class radar : MonoBehaviour
     /*
      * radarData[行, 列]
      *
-     * 0～13行目：障害物
-     * 14～15行目：自機
+     * 0～12行目：障害物
+     * 13～15行目：自機と向き表示
      */
     private readonly int[,] radarData =
         new int[MatrixSize, MatrixSize];
@@ -697,6 +711,75 @@ public class radar : MonoBehaviour
 
         radarData[15, 7] = 1;
         radarData[15, 8] = 1;
+
+        float headingAngle = 0f;
+
+        if (airplane != null)
+        {
+            if (!hasFixedRadarForward)
+            {
+                InitializeFixedRadarDirection();
+            }
+
+            // 初期方向と同じモデル正面補正を適用し、水平面へ投影する。
+            Vector3 currentForward =
+                Quaternion.AngleAxis(forwardAngleOffset, Vector3.up) *
+                airplane.forward;
+            currentForward.y = 0f;
+
+            if (hasFixedRadarForward && currentForward.sqrMagnitude > 0.0001f)
+            {
+                headingAngle = Vector3.SignedAngle(
+                    fixedRadarForward,
+                    currentForward.normalized,
+                    Vector3.up
+                );
+            }
+        }
+
+        // 設定の順序が逆でも、判定の境界が逆転しないよう補正する。
+        float frontThreshold = Mathf.Clamp(headingFrontThreshold, 0.1f, 179f);
+        float sideThreshold = Mathf.Clamp(headingSideThreshold, frontThreshold, 179f);
+        float rearThreshold = Mathf.Clamp(headingRearThreshold, sideThreshold, 180f);
+        float absoluteAngle = Mathf.Abs(headingAngle);
+
+        if (absoluteAngle < frontThreshold)
+        {
+            // 正面：②・③。
+            SetHeadingPixel(13, 7);
+            SetHeadingPixel(13, 8);
+            return;
+        }
+
+        bool facingRight = headingAngle > 0f;
+        int column = facingRight ? 9 : 6;
+
+        if (absoluteAngle < sideThreshold)
+        {
+            // 左斜め前：①、右斜め前：④。
+            SetHeadingPixel(13, column);
+        }
+        else if (absoluteAngle < rearThreshold)
+        {
+            // 左横：⑤、右横：⑥。
+            SetHeadingPixel(14, column);
+        }
+        else
+        {
+            // 左後ろ寄り：⑦、右後ろ寄り：⑧。
+            SetHeadingPixel(15, column);
+        }
+    }
+
+    private void SetHeadingPixel(int row, int column)
+    {
+        // 岩の表示と同じ左右反転設定を使用する。
+        if (mirrorHorizontal)
+        {
+            column = MatrixSize - 1 - column;
+        }
+
+        radarData[row, column] = 1;
     }
 
     //==================================================

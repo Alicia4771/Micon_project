@@ -82,7 +82,9 @@ public class ResultSceneManager : MonoBehaviour
 
         if (scoreText != null)
         {
-            scoreText.text = score.ToString();
+            scoreText.text = GameManager.LastWasGoal
+                ? (GameManager.LastWasClear ? "CLEAR!" : "GAME OVER")
+                : score.ToString();
         }
 
         elapsedTime = 0.0f;

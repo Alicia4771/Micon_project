@@ -4,6 +4,80 @@ using TMPro;
 
 public class GameManager : MonoBehaviour
 {
+    [Header("Goal Mode")]
+    [SerializeField] private bool goalMode = false;
+    [SerializeField, Min(0.1f)] private float goalDurationSeconds = 100f;
+    private bool isFinished;
+    private UnityEngine.UI.Slider goalProgressSlider;
+    public static bool LastWasGoal { get; private set; }
+    public static bool LastWasClear { get; private set; }
+
+    private void InitializeGoalUI()
+    {
+        LastWasGoal = goalMode;
+        LastWasClear = false;
+        goalDurationSeconds = Mathf.Max(0.1f, goalDurationSeconds);
+        if (!goalMode) return;
+        Canvas canvas = scoreText != null ? scoreText.GetComponentInParent<Canvas>() : FindFirstObjectByType<Canvas>();
+        if (canvas == null) { Debug.LogError("Goal UI requires a Canvas", this); return; }
+        if (scoreText != null) scoreText.gameObject.SetActive(false);
+        GameObject root = new GameObject("GoalProgressSlider", typeof(RectTransform), typeof(UnityEngine.UI.Slider));
+        RectTransform rect = root.GetComponent<RectTransform>();
+        // スコア領域と同じ右上に置き、Canvas端から余白を確保する。
+        // 元テキストの中央基準座標・親のスケールは引き継がない。
+        rect.SetParent(canvas.transform, false);
+        rect.anchorMin = new Vector2(1f, 1f);
+        rect.anchorMax = new Vector2(1f, 1f);
+        rect.pivot = new Vector2(1f, 1f);
+        rect.anchoredPosition = new Vector2(-30f, -65f);
+        rect.sizeDelta = new Vector2(240f, 22f);
+        CreateGoalImage("Background", rect, new Color(0.08f, 0.12f, 0.18f, 0.9f));
+        UnityEngine.UI.Image fill = CreateGoalImage("Fill", rect, new Color(0.15f, 0.85f, 0.55f));
+        goalProgressSlider = root.GetComponent<UnityEngine.UI.Slider>();
+        goalProgressSlider.interactable = false;
+        goalProgressSlider.transition = UnityEngine.UI.Selectable.Transition.None;
+        goalProgressSlider.fillRect = fill.rectTransform;
+        goalProgressSlider.minValue = 0f;
+        goalProgressSlider.maxValue = 1f;
+        goalProgressSlider.value = 0f;
+        CreateGoalLabel(rect, "Start", false);
+        CreateGoalLabel(rect, "Goal", true);
+    }
+
+    private void CreateGoalLabel(RectTransform parent, string text, bool rightAligned)
+    {
+        GameObject labelObject = new GameObject(text + "Label", typeof(RectTransform), typeof(TextMeshProUGUI));
+        RectTransform labelRect = labelObject.GetComponent<RectTransform>();
+        labelRect.SetParent(parent, false);
+        Vector2 anchor = new Vector2(rightAligned ? 1f : 0f, 1f);
+        labelRect.anchorMin = anchor;
+        labelRect.anchorMax = anchor;
+        labelRect.pivot = new Vector2(anchor.x, 0f);
+        labelRect.anchoredPosition = new Vector2(0f, 6f);
+        labelRect.sizeDelta = new Vector2(100f, 30f);
+        TextMeshProUGUI label = labelObject.GetComponent<TextMeshProUGUI>();
+        if (scoreText != null) label.font = scoreText.font;
+        label.text = text;
+        label.fontSize = 20f;
+        label.alignment = rightAligned ? TextAlignmentOptions.Right : TextAlignmentOptions.Left;
+        label.raycastTarget = false;
+    }
+
+    private UnityEngine.UI.Image CreateGoalImage(string objectName, RectTransform parent, Color color)
+    {
+        GameObject imageObject = new GameObject(objectName, typeof(RectTransform), typeof(UnityEngine.UI.Image));
+        RectTransform rect = imageObject.GetComponent<RectTransform>();
+        rect.SetParent(parent, false);
+        rect.anchorMin = Vector2.zero;
+        rect.anchorMax = Vector2.one;
+        rect.offsetMin = Vector2.zero;
+        rect.offsetMax = Vector2.zero;
+        UnityEngine.UI.Image image = imageObject.GetComponent<UnityEngine.UI.Image>();
+        image.color = color;
+        image.raycastTarget = false;
+        return image;
+    }
+
     //==================================================
     // Communication
     //==================================================
@@ -134,6 +208,8 @@ public class GameManager : MonoBehaviour
 
     private void Start()
     {
+        isFinished = false;
+        InitializeGoalUI();
         time_count = 0f;
 
         radar_send_time_count = 0f;
@@ -214,6 +290,8 @@ public class GameManager : MonoBehaviour
 
     private void Update()
     {
+        if (isFinished) return;
+
         time_count +=
             Time.deltaTime;
 
@@ -253,7 +331,7 @@ public class GameManager : MonoBehaviour
          * 現在の仕様では
          * 毎フレーム1点加算する。
          */
-        DataManager.AddScore(1);
+        if (!goalMode) DataManager.AddScore(1);
 
         /*
          * レーダー機能がオンの場合だけ、
@@ -265,6 +343,10 @@ public class GameManager : MonoBehaviour
         // DataManager.DispSensorData();
 
         UpdateScoreText();
+        if (goalMode && time_count >= goalDurationSeconds)
+        {
+            CompleteGame(true);
+        }
     }
 
 
@@ -550,6 +632,13 @@ public class GameManager : MonoBehaviour
     /// </summary>
     private void UpdateScoreText()
     {
+        if (goalMode)
+        {
+            if (goalProgressSlider != null)
+                goalProgressSlider.SetValueWithoutNotify(Mathf.Clamp01(time_count / goalDurationSeconds));
+            return;
+        }
+
         if (scoreText == null)
         {
             return;
@@ -729,6 +818,14 @@ public class GameManager : MonoBehaviour
     /// </summary>
     public void FinishGame()
     {
+        CompleteGame(false);
+    }
+
+    private void CompleteGame(bool cleared)
+    {
+        if (isFinished) return;
+        isFinished = true;
+        LastWasClear = goalMode && cleared;
         SceneManager.LoadScene(
             "ResultScene"
         );
